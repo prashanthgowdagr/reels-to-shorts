@@ -1,5 +1,8 @@
 node_modules/
 .env
 data/queue.json
+data/tokens.json
+data/videos/
+data/*cookies*.txt
 *.log
 .DS_Store

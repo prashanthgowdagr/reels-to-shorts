@@ -13,6 +13,11 @@
   </header>
 
   <main>
+    <section class="card" aria-labelledby="conn-heading">
+      <h2 id="conn-heading">YouTube connections</h2>
+      <div id="conn-status" class="conn-status">Checking…</div>
+    </section>
+
     <section class="card" aria-labelledby="add-heading">
       <h2 id="add-heading">Add a reel</h2>
       <form id="item-form">
@@ -97,9 +102,12 @@
 
         <p class="note">Audience: <strong>Not Made for Kids</strong> (set this on every upload).</p>
 
+        <p class="note">Quick path: paste the reel URL, pick the channel, and press <strong>Post to YouTube now</strong>. The video, caption and hashtags are pulled from Instagram automatically unless you've typed your own.</p>
+
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="save-draft-btn">Save as draft</button>
-          <button type="button" class="btn btn-primary" id="save-ready-btn">Save &amp; mark ready to post</button>
+          <button type="button" class="btn btn-primary btn-wide" id="post-now-btn">Post to YouTube now</button>
+          <button type="submit" class="btn" id="save-draft-btn">Save as draft</button>
+          <button type="button" class="btn" id="save-ready-btn">Save &amp; mark ready</button>
           <button type="button" class="btn" id="cancel-edit-btn" hidden>Cancel edit</button>
         </div>
         <p class="form-message" id="form-message" role="status"></p>
@@ -126,11 +134,11 @@
     <section class="card" aria-labelledby="how-heading">
       <h2 id="how-heading">How posting works</h2>
       <ul class="how-list">
-        <li>This app <strong>queues and prepares</strong> each Short: title, description, tags, channel and status. It does not publish to YouTube by itself.</li>
-        <li>Actual upload happens in <strong>YouTube Studio</strong> (manually, or by Muse with your approval/sign-in when YouTube asks). Use the exact title, description and tags saved here, and set audience to <strong>Not Made for Kids</strong>.</li>
-        <li>Only post reels <strong>you own or have the rights to</strong>. Re-uploading someone else's reel — even with edits or effects — can bring copyright claims and reused-content penalties.</li>
-        <li>The <strong>original video file</strong> is best. A watermarked Instagram download looks worse and can hurt reach. Shorts should be vertical and under 3 minutes.</li>
-        <li>After uploading, mark the item <strong>Posted</strong> and paste the YouTube link so the queue stays truthful.</li>
+        <li><strong>Connect</strong> each YouTube channel once (box at the top). The app keeps a refresh token so you don't sign in again.</li>
+        <li><strong>Post to YouTube now</strong> downloads the reel with <code>yt-dlp</code>, reuses its caption as the description and its hashtags as tags (anything you typed wins), then uploads it as a Short, marked <strong>Not Made for Kids</strong>.</li>
+        <li>If Instagram blocks the download, use <strong>Upload video file</strong> on the queue item with your original file — that also gives the best quality (no watermark).</li>
+        <li>A schedule time uploads the video as private and lets YouTube publish it at that time.</li>
+        <li>Only post reels <strong>you own or have the rights to</strong>. Re-uploading someone else's reel can bring copyright claims and reused-content penalties.</li>
       </ul>
     </section>
   </main>

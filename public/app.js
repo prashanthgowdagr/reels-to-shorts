@@ -103,6 +103,22 @@ function draftMetadata() {
 
 // ------------------------------------------------------------------ form
 
+// <input type="datetime-local"> is local time with no zone; store real instants so
+// YouTube's publishAt is correct whatever timezone the server is in.
+function localInputToIso(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function isoToLocalInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function updateCounts() {
   const title = $('f-title').value;
   $('title-count').textContent = `(${title.length}/100 chars${title.length > 100 ? ' — long titles get cut off' : ''})`;
@@ -122,7 +138,7 @@ function formData(status) {
     description: $('f-description').value.trim(),
     tags: $('f-tags').value.trim(),
     visibility: $('f-visibility').value,
-    scheduledAt: $('f-scheduledAt').value || null,
+    scheduledAt: localInputToIso($('f-scheduledAt').value),
     videoSent: $('f-videoSent').checked,
     status,
   };
@@ -148,7 +164,7 @@ function fillForm(item) {
   $('f-description').value = item.description || '';
   $('f-tags').value = item.tags || '';
   $('f-visibility').value = item.visibility;
-  $('f-scheduledAt').value = item.scheduledAt ? item.scheduledAt.slice(0, 16) : '';
+  $('f-scheduledAt').value = isoToLocalInput(item.scheduledAt);
   $('f-videoSent').checked = Boolean(item.videoSent);
   $('cancel-edit-btn').hidden = false;
   $('add-heading').textContent = 'Edit queued reel';
@@ -156,12 +172,13 @@ function fillForm(item) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function saveItem(status) {
+/** Save the form. Returns the saved item, or null if validation/saving failed. */
+async function saveItem(status, { quiet = false } = {}) {
   const id = $('f-id').value;
   const payload = formData(status);
   if (!payload.instagramUrl && !payload.topic && !payload.title) {
     $('form-message').textContent = 'Add at least a reel URL or a topic first.';
-    return;
+    return null;
   }
   const res = await fetch(id ? `/api/items/${id}` : '/api/items', {
     method: id ? 'PUT' : 'POST',
@@ -170,11 +187,91 @@ async function saveItem(status) {
   });
   if (!res.ok) {
     $('form-message').textContent = 'Could not save. Check the server is running.';
-    return;
+    return null;
   }
-  $('form-message').textContent = status === 'ready' ? 'Saved and marked ready to post ✅' : 'Saved as draft ✅';
+  const { item } = await res.json();
+  if (!quiet) $('form-message').textContent = status === 'ready' ? 'Saved and marked ready to post ✅' : 'Saved as draft ✅';
   resetForm();
   await loadItems();
+  return item;
+}
+
+async function postNow() {
+  const item = await saveItem('ready', { quiet: true });
+  if (!item) return;
+  const ok = await runJob(item.id, 'publish');
+  if (ok) $('form-message').textContent = 'Working on it — downloading from Instagram and uploading to YouTube…';
+}
+
+async function runJob(id, kind) {
+  const res = await fetch(`/api/items/${id}/${kind}`, { method: 'POST' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    $('form-message').textContent = '';
+    window.alert(err.error || 'Could not start that action.');
+    await loadItems();
+    return false;
+  }
+  await loadItems();
+  return true;
+}
+
+async function sendVideoFile(id, file) {
+  if (!file) return;
+  const res = await fetch(`/api/items/${id}/video`, {
+    method: 'PUT',
+    headers: { 'X-Filename': file.name, 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    window.alert(err.error || 'Video upload failed.');
+  }
+  await loadItems();
+}
+
+// ------------------------------------------------------ youtube connections
+
+async function loadConnections() {
+  const box = $('conn-status');
+  let s;
+  try {
+    s = await (await fetch('/api/youtube/status')).json();
+  } catch {
+    box.textContent = 'Could not reach the server.';
+    return;
+  }
+  const rows = [];
+  if (!s.configured) {
+    rows.push(`<p class="conn-warn">YouTube upload isn't set up yet: the server has no <code>GOOGLE_CLIENT_ID</code> / <code>GOOGLE_CLIENT_SECRET</code>. See "YouTube setup" in the README. The OAuth redirect URI to register is <code>${escapeHtml(s.redirectUri)}</code>.</p>`);
+  }
+  if (!s.ytdlp) {
+    rows.push('<p class="conn-warn"><code>yt-dlp</code> is not installed on the server, so Instagram downloads won\'t work (you can still upload video files by hand).</p>');
+  }
+  for (const [channel, c] of Object.entries(s.channels)) {
+    const label = CHANNEL_LABELS[channel] || channel;
+    const state = c.connected
+      ? `<span class="conn-state ok">Connected${c.channelTitle ? ` as “${escapeHtml(c.channelTitle)}”` : ''}</span>`
+      : '<span class="conn-state">Not connected</span>';
+    const actions = s.configured
+      ? `<span><a class="btn btn-small" href="/auth/google?channel=${encodeURIComponent(channel)}">${c.connected ? 'Reconnect' : 'Connect'}</a>${
+        c.connected ? ` <button type="button" class="btn btn-small" data-disconnect="${escapeHtml(channel)}">Disconnect</button>` : ''}</span>`
+      : '';
+    rows.push(`<div class="conn-row"><div><div class="conn-name">${escapeHtml(label)}</div>${state}</div>${actions}</div>`);
+  }
+  box.innerHTML = rows.join('');
+}
+
+function showOauthResult() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('connected')) {
+    $('form-message').textContent = `Connected ${CHANNEL_LABELS[params.get('connected')] || params.get('connected')} ✅`;
+  } else if (params.has('connect_error')) {
+    window.alert(`Could not connect YouTube: ${params.get('connect_error')}`);
+  }
+  if (params.has('connected') || params.has('connect_error')) {
+    window.history.replaceState({}, '', window.location.pathname);
+  }
 }
 
 // ----------------------------------------------------------------- queue
@@ -197,6 +294,18 @@ function statusButtons(item) {
     default: return '';
   }
 }
+
+function mediaButtons(item) {
+  if (item.jobStatus || item.status === 'posted') return '';
+  const job = (kind, label, primary) =>
+    `<button type="button" class="btn btn-small${primary ? ' btn-primary' : ''}" data-action="job" data-job="${kind}" data-id="${item.id}">${label}</button>`;
+  const file = `<label class="btn btn-small file-btn">Upload video file<input type="file" accept="video/*" data-action="video" data-id="${item.id}"></label>`;
+  return item.videoFile
+    ? job('upload', 'Upload to YouTube', true) + job('download', 'Re-download', false) + file
+    : job('publish', 'Download & upload to YouTube', true) + job('download', 'Download only', false) + file;
+}
+
+let pollTimer = null;
 
 function renderQueue() {
   const query = $('search').value.trim().toLowerCase();
@@ -221,14 +330,17 @@ function renderQueue() {
         @${escapeHtml(item.sourceAccount)} → ${escapeHtml(CHANNEL_LABELS[item.targetChannel] || item.targetChannel)}
         · ${escapeHtml(item.visibility)} · Not Made for Kids
         ${item.scheduledAt ? `· scheduled ${escapeHtml(item.scheduledAt.replace('T', ' '))}` : ''}
-        ${item.videoSent ? '· video file available' : '· video file not sent yet'}
+        ${item.videoFile ? '· video ready' : '· no video yet'}
       </p>
       ${item.instagramUrl ? `<p class="meta">Reel: <a href="${escapeHtml(item.instagramUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.instagramUrl)}</a></p>` : ''}
       ${item.youtubeUrl ? `<p class="meta">YouTube: <a href="${escapeHtml(item.youtubeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.youtubeUrl)}</a></p>` : ''}
+      ${item.jobStatus ? `<p class="job-msg">⏳ ${item.jobStatus === 'downloading' ? 'Downloading from Instagram…' : 'Uploading to YouTube…'}</p>` : ''}
+      ${item.jobError ? `<p class="job-error">⚠️ ${escapeHtml(item.jobError)}</p>` : ''}
       ${item.description ? `<p class="desc">${escapeHtml(item.description)}</p>` : ''}
       ${item.tags ? `<p class="tags">${escapeHtml(item.tags)}</p>` : ''}
       <div class="item-actions">
-        ${statusButtons(item)}
+        ${mediaButtons(item)}
+        ${item.jobStatus ? '' : statusButtons(item)}
         <button type="button" class="btn btn-small" data-action="edit" data-id="${item.id}">Edit</button>
         <button type="button" class="btn btn-small btn-danger" data-action="delete" data-id="${item.id}">Delete</button>
       </div>
@@ -240,6 +352,9 @@ async function loadItems() {
   const data = await res.json();
   items = data.items || [];
   renderQueue();
+  // Keep refreshing while a download/upload is running in the background.
+  clearTimeout(pollTimer);
+  if (items.some((i) => i.jobStatus)) pollTimer = setTimeout(() => loadItems().catch(() => {}), 2000);
 }
 
 async function setStatus(id, status) {
@@ -258,6 +373,17 @@ async function setStatus(id, status) {
 // ---------------------------------------------------------------- events
 
 $('draft-btn').addEventListener('click', draftMetadata);
+$('post-now-btn').addEventListener('click', postNow);
+$('conn-status').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-disconnect]');
+  if (!btn || !window.confirm('Disconnect this channel?')) return;
+  await fetch('/api/youtube/disconnect', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ channel: btn.dataset.disconnect }),
+  });
+  loadConnections();
+});
 ['f-title', 'f-description', 'f-tags'].forEach((id) => $(id).addEventListener('input', updateCounts));
 $('item-form').addEventListener('submit', (e) => { e.preventDefault(); saveItem('draft'); });
 $('save-ready-btn').addEventListener('click', () => saveItem('ready'));
@@ -279,6 +405,7 @@ $('queue-list').addEventListener('click', async (e) => {
   const id = Number(btn.dataset.id);
   const item = items.find((i) => i.id === id);
   if (btn.dataset.action === 'status') await setStatus(id, btn.dataset.status);
+  if (btn.dataset.action === 'job') await runJob(id, btn.dataset.job);
   if (btn.dataset.action === 'edit' && item) fillForm(item);
   if (btn.dataset.action === 'delete') {
     if (!window.confirm(`Delete "${item?.title || item?.topic || 'this item'}" from the queue?`)) return;
@@ -287,7 +414,14 @@ $('queue-list').addEventListener('click', async (e) => {
   }
 });
 
+$('queue-list').addEventListener('change', async (e) => {
+  const input = e.target.closest('input[data-action="video"]');
+  if (input) await sendVideoFile(Number(input.dataset.id), input.files[0]);
+});
+
 updateCounts();
+showOauthResult();
+loadConnections();
 loadItems().catch(() => {
   $('queue-empty').textContent = 'Could not load the queue — is the server running?';
 });

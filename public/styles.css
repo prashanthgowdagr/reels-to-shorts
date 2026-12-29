@@ -109,6 +109,23 @@ input:focus, select:focus, textarea:focus {
 
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .form-actions .btn { flex: 1 1 auto; }
+.btn-wide { flex-basis: 100%; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.file-btn { display: inline-flex; align-items: center; margin: 0; cursor: pointer; }
+.file-btn input { display: none; }
+
+.conn-status { display: grid; gap: 10px; }
+.conn-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2);
+}
+.conn-row .conn-name { font-size: 0.95rem; }
+.conn-row .conn-state { font-size: 0.82rem; color: var(--muted); }
+.conn-row .conn-state.ok { color: var(--ok); }
+.conn-warn { color: var(--warn); font-size: 0.88rem; margin: 0; }
+.conn-warn a, .conn-warn code { word-break: break-all; }
+.job-msg { color: var(--info); font-size: 0.88rem; margin: 0 0 8px; }
+.job-error { color: var(--danger); font-size: 0.88rem; margin: 0 0 8px; word-break: break-word; }
 
 .title-options { display: grid; gap: 8px; margin-bottom: 14px; }
 .title-options p { margin: 0; color: var(--muted); font-size: 0.85rem; }
