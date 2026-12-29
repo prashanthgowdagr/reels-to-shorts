@@ -1,0 +1,104 @@
+name: Post reel to YouTube Short
+
+# Triggered from the static page in docs/ (GitHub Pages) via the workflow_dispatch API,
+# or manually from the Actions tab ("Run workflow").
+run-name: "Post ${{ inputs.url }} → ${{ inputs.channel }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Instagram reel URL
+        required: true
+        type: string
+      channel:
+        description: Target YouTube channel
+        required: true
+        type: choice
+        options: [prashanthgowdagr, pgrsentertainment]
+      visibility:
+        description: Visibility ("default" = the DEFAULT_VISIBILITY repo variable, else public)
+        required: false
+        type: choice
+        default: default
+        options: [default, public, unlisted, private]
+      title:
+        description: Title (blank = first line of the Instagram caption)
+        required: false
+        type: string
+      description:
+        description: Description (blank = the Instagram caption)
+        required: false
+        type: string
+      tags:
+        description: Tags, comma-separated (blank = the caption's hashtags)
+        required: false
+        type: string
+      schedule:
+        description: Publish at (ISO date-time, e.g. 2026-01-05T09:30:00Z). Blank = now
+        required: false
+        type: string
+
+# One reel at a time, so the history commit never races.
+concurrency:
+  group: post-short
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # only used to commit docs/history.json
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install yt-dlp
+        run: python3 -m pip install --user -U yt-dlp && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Write Instagram cookies (optional)
+        env:
+          IG_COOKIES: ${{ secrets.IG_COOKIES }}
+        run: |
+          if [ -n "$IG_COOKIES" ]; then
+            umask 077
+            printf '%s\n' "$IG_COOKIES" > "$RUNNER_TEMP/ig-cookies.txt"
+            echo "IG_COOKIES_FILE=$RUNNER_TEMP/ig-cookies.txt" >> "$GITHUB_ENV"
+          else
+            echo "No IG_COOKIES secret set - trying anonymous download."
+          fi
+
+      - name: Download reel and upload Short
+        run: node scripts/post.js
+        env:
+          # Inputs go through env, never interpolated into the shell script.
+          INPUT_URL: ${{ inputs.url }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_VISIBILITY: ${{ inputs.visibility }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_DESCRIPTION: ${{ inputs.description }}
+          INPUT_TAGS: ${{ inputs.tags }}
+          INPUT_SCHEDULE: ${{ inputs.schedule }}
+          DEFAULT_VISIBILITY: ${{ vars.DEFAULT_VISIBILITY }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_PRASHANTHGOWDAGR: ${{ secrets.YT_REFRESH_TOKEN_PRASHANTHGOWDAGR }}
+          YT_REFRESH_TOKEN_PGRSENTERTAINMENT: ${{ secrets.YT_REFRESH_TOKEN_PGRSENTERTAINMENT }}
+
+      - name: Record result for the web page
+        if: always()
+        continue-on-error: true   # e.g. branch protection forbids the push; the upload already happened
+        run: |
+          node scripts/record.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/history.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Record post result (run $GITHUB_RUN_ID)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

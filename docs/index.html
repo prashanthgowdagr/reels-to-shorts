@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reels to Shorts</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Reels to Shorts</h1>
+    <p>Paste a reel link — a GitHub Action downloads it and uploads it to YouTube as a Short.</p>
+  </header>
+
+  <main>
+    <details class="card" id="settings" open>
+      <summary>Connection to GitHub <span class="count" id="conn-summary"></span></summary>
+      <label>
+        Repository (owner/name)
+        <input type="text" id="s-repo" placeholder="prashanthgowdagr/reels-to-shorts" autocomplete="off">
+      </label>
+      <label>
+        GitHub token (fine-grained, this repo only, <strong>Actions: read &amp; write</strong>)
+        <input type="password" id="s-token" placeholder="github_pat_…" autocomplete="off">
+      </label>
+      <p class="note">The token is saved <strong>only in this browser</strong> (localStorage) and sent only to api.github.com. It's what proves it's you — the page itself is public, but nobody without a token can start a run.
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create one</a>.</p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" id="s-save">Save &amp; check</button>
+        <button type="button" class="btn" id="s-clear">Forget token</button>
+      </div>
+      <p class="form-message" id="s-msg" role="status"></p>
+    </details>
+
+    <section class="card" aria-labelledby="post-heading">
+      <h2 id="post-heading">Post a reel</h2>
+      <form id="post-form">
+        <label>
+          Instagram reel URL
+          <input type="url" id="f-url" required placeholder="https://www.instagram.com/reel/…" autocomplete="off">
+        </label>
+        <div class="grid-2">
+          <label>
+            YouTube channel
+            <select id="f-channel">
+              <option value="prashanthgowdagr">Prashanth's day out (@prashanthgowdagr)</option>
+              <option value="pgrsentertainment">PGR's Entertainment (@pgrsentertainment)</option>
+            </select>
+          </label>
+          <label>
+            Visibility
+            <select id="f-visibility">
+              <option value="default">Default (repo setting, else public)</option>
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Publish at (optional)
+          <input type="datetime-local" id="f-schedule">
+        </label>
+        <details>
+          <summary class="note">Override the Instagram caption (optional)</summary>
+          <label>Title <input type="text" id="f-title" maxlength="100" placeholder="Blank = first line of the caption" autocomplete="off"></label>
+          <label>Description <textarea id="f-description" rows="4" maxlength="5000" placeholder="Blank = the Instagram caption"></textarea></label>
+          <label>Tags (comma-separated) <input type="text" id="f-tags" maxlength="500" placeholder="Blank = the caption's hashtags" autocomplete="off"></label>
+        </details>
+        <p class="note">Uploads are marked <strong>Not Made for Kids</strong>. Only post reels you own.</p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-wide" id="post-btn">Download &amp; post to YouTube</button>
+        </div>
+        <p class="form-message" id="post-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="runs-heading">
+      <h2 id="runs-heading">Recent runs <span class="count" id="runs-note"></span></h2>
+      <div id="runs"></div>
+      <p class="empty" id="runs-empty" hidden>No runs yet.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Static page on GitHub Pages. The work happens in GitHub Actions; credentials live in the repo's secrets, never on this page.</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

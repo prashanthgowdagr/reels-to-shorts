@@ -36,6 +36,45 @@ pip install -U yt-dlp        # and install ffmpeg from your package manager
 ### Instagram downloads
 Instagram often rejects anonymous downloads. If you see "login required", export a `cookies.txt` (Netscape format, e.g. with a "Get cookies.txt" browser extension) from a browser logged in to Instagram and set `IG_COOKIES_FILE=/path/to/cookies.txt`. Use a throwaway/secondary login if you're worried about the account. Keep `yt-dlp` up to date (`pip install -U yt-dlp`) — Instagram breaks it regularly. The fallback is always the **Upload video file** button.
 
+## GitHub Actions mode (no server — static page on GitHub Pages)
+
+Instead of running the Node server, you can host `docs/` on **GitHub Pages**. Pasting a URL on that page starts a **GitHub Actions** workflow (`.github/workflows/post-short.yml`) that downloads the reel with `yt-dlp` and uploads it to YouTube using secrets stored in the repo. No server to run or pay for.
+
+```
+Pages page (docs/) --workflow_dispatch API--> Action: yt-dlp download -> YouTube upload
+        ^                                              |
+        +------- run status + docs/history.json <------+
+```
+
+**One-time setup**
+
+1. **Merge to the default branch.** GitHub only runs `workflow_dispatch` workflows that exist on `main`.
+2. **Get YouTube refresh tokens.** Do the "YouTube setup" section below (Google Cloud project, OAuth client, **Publish app**), run the app locally once (`node server.js`) and click **Connect** for each channel. Then copy the tokens into repo secrets without printing them:
+   ```bash
+   gh auth login
+   node scripts/export-secrets.js OWNER/REPO
+   ```
+3. **Repo settings → Secrets and variables → Actions**
+   | Kind | Name | Value |
+   | --- | --- | --- |
+   | Variable | `GOOGLE_CLIENT_ID` | your OAuth client ID (not secret) |
+   | Secret | `GOOGLE_CLIENT_SECRET` | your OAuth client secret |
+   | Secret | `YT_REFRESH_TOKEN_PRASHANTHGOWDAGR` / `YT_REFRESH_TOKEN_PGRSENTERTAINMENT` | set by `export-secrets.js` |
+   | Secret *(strongly advised)* | `IG_COOKIES` | contents of a Netscape `cookies.txt` from a browser logged in to Instagram |
+   | Variable *(optional)* | `DEFAULT_VISIBILITY` | `public`, `unlisted` or `private` |
+4. **Repo settings → Pages →** Source: *Deploy from a branch*, branch `main`, folder `/docs`. Your page is then `https://OWNER.github.io/REPO/`.
+5. **Create a fine-grained personal access token** (GitHub → Settings → Developer settings): *Only select repositories* → this repo, permission **Actions: Read and write** (nothing else). Open the Pages site, paste the repo name and the token into "Connection to GitHub". The token stays in that browser's localStorage and is only sent to `api.github.com`.
+
+Then paste a reel URL and press **Download & post to YouTube**. You can also run it from the repo's **Actions** tab (*Run workflow*).
+
+**Honest limits of this mode**
+
+- **Instagram blocks GitHub's servers.** Runners use datacenter IPs, which Instagram rejects far more than home connections. Expect "login required" without the `IG_COOKIES` secret, and even with it, downloads can fail or the cookies can get the Instagram account flagged. This mode has no "upload your file" fallback; if it keeps failing, use the local server mode (which runs from your own IP and does have the file-upload button).
+- **The repo is public, so Action logs and run titles are public** (reel URLs, titles, YouTube links). Secrets are masked in logs. Don't put anything private in the form. Private repos work too but GitHub Pages then needs a paid plan.
+- The same YouTube rules apply: unverified API projects upload as **private** until audited, ~6 uploads/day, and you must **Publish** the OAuth app or refresh tokens die after 7 days. If a token dies, reconnect locally and re-run `export-secrets.js`.
+- Anyone with a token that has *Actions: write* on the repo can post to your channels — keep it to this one repo and rotate it if it leaks.
+- The result (YouTube link) is committed to `docs/history.json` after each run, so it shows on the page about a minute after the run finishes. If you protect `main` against direct pushes, that commit step fails harmlessly (the upload itself still happened; see the run's log).
+
 ## Run locally
 
 Requires Node.js 18+. No dependencies, nothing to install.
@@ -117,6 +156,10 @@ The named volume keeps the queue, the YouTube connection and downloaded videos a
 server.js          Zero-dependency Node server (static files + JSON API + jobs + optional Basic Auth)
 lib/instagram.js   yt-dlp wrapper: download reel, caption -> description/tags
 lib/youtube.js     Google OAuth + YouTube resumable upload (plain fetch, no SDK)
+docs/              Static page for GitHub Pages (Actions mode)
+.github/workflows/post-short.yml   The workflow the page triggers
+scripts/post.js    Download + upload in one shot (used by the workflow)
+scripts/export-secrets.js   Copy local YouTube tokens into repo secrets via gh
 public/index.html  Page markup
 public/styles.css  Mobile-first styles (no external fonts/CDNs)
 public/app.js      Frontend logic + niche metadata helper

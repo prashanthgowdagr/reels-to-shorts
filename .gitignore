@@ -6,3 +6,4 @@ data/videos/
 data/*cookies*.txt
 *.log
 .DS_Store
+result.json
