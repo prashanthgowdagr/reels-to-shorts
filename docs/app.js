@@ -51,11 +51,23 @@ async function checkSettings() {
   const res = await gh(`/repos/${settings.repo}`);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) { msg.textContent = explain(res, body); msg.classList.add('msg-bad'); return false; }
-  settings.branch = body.default_branch;
   saveSettings();
-  msg.textContent = `Connected to ${body.full_name} (${body.private ? 'private' : 'public'}, branch ${body.default_branch}) ✅`;
+  const wf = await gh(`/repos/${settings.repo}/actions/workflows/${WORKFLOW}`);
+  const br = await gh(`/repos/${settings.repo}/branches/${encodeURIComponent(settings.branch)}`);
+  if (br.status === 404) {
+    msg.textContent = `Branch "${settings.branch}" doesn't exist in ${body.full_name}.`;
+    msg.classList.add('msg-bad');
+    return false;
+  }
+  if (wf.status === 404) {
+    // Token works, but GitHub doesn't know the workflow: it must be on the repo's default branch.
+    msg.textContent = `Token OK, but GitHub doesn't list ${WORKFLOW} yet. Set "${settings.branch}" as the default branch (repo Settings → Branches) or merge the workflow into ${body.default_branch}.`;
+    msg.classList.add('msg-bad');
+    return true;
+  }
+  msg.textContent = `Connected to ${body.full_name} (${body.private ? 'private' : 'public'}), workflow branch ${settings.branch} ✅`;
   msg.classList.add('msg-ok');
-  $('conn-summary').textContent = `— ${body.full_name}`;
+  $('conn-summary').textContent = `— ${body.full_name}@${settings.branch}`;
   $('settings').open = false;
   return true;
 }
@@ -63,6 +75,7 @@ async function checkSettings() {
 $('s-save').addEventListener('click', async () => {
   settings.repo = $('s-repo').value.trim();
   settings.token = $('s-token').value.trim();
+  settings.branch = $('s-branch').value.trim() || 'prod';
   saveSettings();
   if (await checkSettings()) refreshRuns();
 });
@@ -98,7 +111,7 @@ $('post-form').addEventListener('submit', async (e) => {
   $('post-btn').disabled = true;
   const res = await gh(`/repos/${settings.repo}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: 'POST',
-    body: JSON.stringify({ ref: settings.branch || 'main', inputs }),
+    body: JSON.stringify({ ref: settings.branch || 'prod', inputs }),
   });
   $('post-btn').disabled = false;
   if (res.status === 204) {
@@ -161,6 +174,7 @@ async function refreshRuns() {
 
 $('s-repo').value = settings.repo || guessRepo();
 $('s-token').value = settings.token || '';
+$('s-branch').value = settings.branch || 'prod';
 settings.repo = $('s-repo').value;
 if (settings.token && settings.repo) {
   $('conn-summary').textContent = `— ${settings.repo}`;

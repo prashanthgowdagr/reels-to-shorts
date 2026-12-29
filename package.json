@@ -1,14 +1,11 @@
 {
-  "description": "Queue Instagram reels and prepare them as YouTube Shorts \u2014 titles, descriptions, tags and posting status.",
-  "engines": {
-    "node": ">=18"
-  },
-  "license": "MIT",
-  "main": "server.js",
   "name": "reels-to-shorts",
+  "version": "2.0.0",
+  "description": "Paste an Instagram reel URL on a GitHub Pages site; a GitHub Action downloads it and uploads it to YouTube as a Short.",
   "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
   "scripts": {
-    "start": "node server.js"
-  },
-  "version": "1.0.0"
+    "connect": "node scripts/connect.js"
+  }
 }
