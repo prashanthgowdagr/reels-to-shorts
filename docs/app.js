@@ -79,6 +79,24 @@ $('s-save').addEventListener('click', async () => {
   saveSettings();
   if (await checkSettings()) refreshRuns();
 });
+$('s-check').addEventListener('click', async () => {
+  settings.repo = $('s-repo').value.trim();
+  settings.token = $('s-token').value.trim();
+  settings.branch = $('s-branch').value.trim() || 'prod';
+  saveSettings();
+  const msg = $('s-msg');
+  msg.className = 'form-message';
+  const url = $('f-url').value.trim();
+  const inputs = /instagram\.com\//i.test(url) ? { test_url: url } : {};
+  const res = await dispatch('check-setup.yml', inputs);
+  if (res.status === 204) {
+    msg.innerHTML = `Setup check started ✅ — <a href="https://github.com/${escapeHtml(settings.repo)}/actions/workflows/check-setup.yml" target="_blank" rel="noopener noreferrer">open its result on GitHub</a> (about 30 seconds).`;
+    msg.classList.add('msg-ok');
+  } else {
+    msg.textContent = explain(res, await res.json().catch(() => ({})));
+    msg.classList.add('msg-bad');
+  }
+});
 $('s-clear').addEventListener('click', () => {
   settings.token = '';
   saveSettings();
@@ -88,6 +106,13 @@ $('s-clear').addEventListener('click', () => {
 });
 
 // ------------------------------------------------------------------ post
+
+function dispatch(workflowFile, inputs) {
+  return gh(`/repos/${settings.repo}/actions/workflows/${workflowFile}/dispatches`, {
+    method: 'POST',
+    body: JSON.stringify({ ref: settings.branch || 'prod', inputs }),
+  });
+}
 
 $('post-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -109,10 +134,7 @@ $('post-form').addEventListener('submit', async (e) => {
   for (const k of Object.keys(inputs)) if (inputs[k] === '') delete inputs[k];
 
   $('post-btn').disabled = true;
-  const res = await gh(`/repos/${settings.repo}/actions/workflows/${WORKFLOW}/dispatches`, {
-    method: 'POST',
-    body: JSON.stringify({ ref: settings.branch || 'prod', inputs }),
-  });
+  const res = await dispatch(WORKFLOW, inputs);
   $('post-btn').disabled = false;
   if (res.status === 204) {
     msg.textContent = 'Started ✅ — it takes about a minute. Progress shows below.';

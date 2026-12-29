@@ -44,6 +44,9 @@ Open the printed link and, in Google's account chooser, pick the account/**chann
 ### 5. GitHub token for the page
 GitHub → Settings → Developer settings → **Fine-grained personal access tokens** → *Only select repositories* → this repo → permission **Actions: Read and write** (nothing else). Open your Pages site, enter the repo name, branch `prod` and the token under "Connection to GitHub". The token stays in that browser's localStorage and is sent only to `api.github.com`.
 
+### 6. Check it works
+Before the first real post: on the Pages site press **Run setup check** (or Actions tab → *Check setup* → Run workflow; paste a reel URL there to also test Instagram). It prints a ✅/⚠️/❌ list: Google client set, each channel's token works **and which YouTube channel it posts to**, yt-dlp installed, Instagram cookies present, and (with a URL) whether Instagram lets GitHub's servers in. Fix any ❌ before posting.
+
 ## Use it
 Paste a reel URL → pick the channel → **Download & post to YouTube**. Optional: visibility, a publish time, or your own title/description/tags (blank = use the Instagram caption). Progress appears under "Recent runs"; the YouTube link shows about a minute after the run finishes. You can also start it from the repo's **Actions** tab (*Run workflow*).
 
@@ -55,13 +58,20 @@ Paste a reel URL → pick the channel → **Download & post to YouTube**. Option
 - The result is committed to `docs/history.json` after each run. If you protect `prod` against direct pushes that step fails harmlessly (the upload still happened).
 - Shorts must be vertical and under 3 minutes for YouTube to classify them as Shorts; `#Shorts` is added to the description automatically.
 
+## Working on this repo
+`prod` is the only branch. Make changes on a feature branch and open a pull request **into `prod`** (or push to `prod`); CI (`.github/workflows/ci.yml`) runs syntax checks, `node --test` and `actionlint`. Run `npm test` locally first. See `CLAUDE.md` for the project rules.
+
 ## Layout
 ```
 .github/workflows/post-short.yml   The workflow the page triggers (inputs go through env, never into the shell)
+.github/workflows/check-setup.yml  One-click setup self-test (Google sign-in, yt-dlp, optional Instagram probe)
+.github/workflows/ci.yml           Syntax + tests + actionlint on every push/PR to prod
+tests/                             node:test unit + end-to-end tests (fake yt-dlp, mock Google)
 docs/                              Static page for GitHub Pages (+ history.json written by the workflow)
 scripts/post.js                    Download + upload in one shot (used by the workflow)
 scripts/record.js                  Appends the outcome to docs/history.json
 scripts/connect.js                 One-time Google sign-in -> GitHub secret
+scripts/check.js                   Setup self-test used by check-setup.yml
 lib/instagram.js                   yt-dlp wrapper, caption -> description/tags
 lib/youtube.js                     Google OAuth + YouTube resumable upload (plain fetch, no dependencies)
 ```

@@ -1,0 +1,45 @@
+name: Check setup
+
+# Run this first (Actions tab -> Check setup -> Run workflow, or the "Check setup" button on the
+# Pages site). It proves your Google sign-in works and, optionally, that Instagram lets the runner in.
+run-name: "Check setup"
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_url:
+        description: Optional Instagram reel URL, to test that the runner can reach Instagram (nothing is downloaded or posted)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install yt-dlp
+        run: python3 -m pip install --user -U yt-dlp && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Write Instagram cookies (optional)
+        env:
+          IG_COOKIES: ${{ secrets.IG_COOKIES }}
+        run: |
+          if [ -n "$IG_COOKIES" ]; then
+            umask 077
+            printf '%s\n' "$IG_COOKIES" > "$RUNNER_TEMP/ig-cookies.txt"
+            echo "IG_COOKIES_FILE=$RUNNER_TEMP/ig-cookies.txt" >> "$GITHUB_ENV"
+          fi
+      - name: Check
+        run: node scripts/check.js
+        env:
+          INPUT_TEST_URL: ${{ inputs.test_url }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_PRASHANTHGOWDAGR: ${{ secrets.YT_REFRESH_TOKEN_PRASHANTHGOWDAGR }}
+          YT_REFRESH_TOKEN_PGRSENTERTAINMENT: ${{ secrets.YT_REFRESH_TOKEN_PGRSENTERTAINMENT }}
