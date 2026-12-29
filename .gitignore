@@ -1,0 +1,5 @@
+node_modules/
+.env
+data/queue.json
+*.log
+.DS_Store

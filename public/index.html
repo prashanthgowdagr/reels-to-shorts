@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reels to Shorts</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Reels to Shorts</h1>
+    <p>Queue your Instagram reels, prepare the YouTube title, description and tags, and track posting.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add a reel</h2>
+      <form id="item-form">
+        <input type="hidden" id="f-id">
+
+        <label>
+          Instagram reel URL
+          <input type="url" id="f-instagramUrl" placeholder="https://www.instagram.com/reel/…" autocomplete="off">
+        </label>
+
+        <div class="grid-2">
+          <label>
+            Source Instagram account
+            <select id="f-sourceAccount">
+              <option value="prashanth_gowda_gr">@prashanth_gowda_gr</option>
+              <option value="fronx_diaries">@fronx_diaries</option>
+            </select>
+          </label>
+          <label>
+            Target YouTube channel
+            <select id="f-targetChannel">
+              <option value="prashanthgowdagr">Prashanth's day out (@prashanthgowdagr)</option>
+              <option value="pgrsentertainment">PGR's Entertainment (@pgrsentertainment)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label>
+            Topic
+            <input type="text" id="f-topic" placeholder="e.g. Bandaje Falls monsoon trek" autocomplete="off">
+          </label>
+          <label>
+            Niche
+            <select id="f-niche">
+              <option value="karnataka-travel">Karnataka travel / trekking</option>
+              <option value="cricket-rcb">Cricket / RCB</option>
+              <option value="fronx-cars">Fronx / cars</option>
+              <option value="food-sweets">Food / sweets</option>
+              <option value="bengaluru-life">Bengaluru life</option>
+            </select>
+          </label>
+        </div>
+
+        <button type="button" id="draft-btn" class="btn btn-secondary">Draft title, description &amp; tags for me</button>
+        <div id="title-options" class="title-options" hidden></div>
+
+        <label>
+          YouTube title <span class="count" id="title-count"></span>
+          <input type="text" id="f-title" maxlength="200" placeholder="Place name first, then the hook… #shorts" autocomplete="off">
+        </label>
+
+        <label>
+          Description <span class="count" id="description-count"></span>
+          <textarea id="f-description" rows="6" maxlength="5000" placeholder="What is this, where is it, and a question to get comments…"></textarea>
+        </label>
+
+        <label>
+          Tags (comma-separated) <span class="count" id="tags-count"></span>
+          <input type="text" id="f-tags" maxlength="1000" placeholder="karnataka, trekking, shorts" autocomplete="off">
+        </label>
+
+        <div class="grid-2">
+          <label>
+            Visibility
+            <select id="f-visibility">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+          <label>
+            Schedule (optional)
+            <input type="datetime-local" id="f-scheduledAt">
+          </label>
+        </div>
+
+        <label class="checkbox">
+          <input type="checkbox" id="f-videoSent">
+          Original video file sent / available for upload
+        </label>
+
+        <p class="note">Audience: <strong>Not Made for Kids</strong> (set this on every upload).</p>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="save-draft-btn">Save as draft</button>
+          <button type="button" class="btn btn-primary" id="save-ready-btn">Save &amp; mark ready to post</button>
+          <button type="button" class="btn" id="cancel-edit-btn" hidden>Cancel edit</button>
+        </div>
+        <p class="form-message" id="form-message" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="queue-heading">
+      <h2 id="queue-heading">Queue <span class="count" id="queue-count"></span></h2>
+      <div class="queue-tools">
+        <input type="search" id="search" placeholder="Search title, topic, tags…" aria-label="Search queue">
+        <div class="filters" id="filters" role="group" aria-label="Filter by status">
+          <button type="button" data-filter="all" class="chip chip-active">All</button>
+          <button type="button" data-filter="draft" class="chip">Draft</button>
+          <button type="button" data-filter="ready" class="chip">Ready</button>
+          <button type="button" data-filter="posting" class="chip">Posting</button>
+          <button type="button" data-filter="posted" class="chip">Posted</button>
+          <button type="button" data-filter="failed" class="chip">Failed</button>
+        </div>
+      </div>
+      <div id="queue-list"></div>
+      <p class="empty" id="queue-empty">No reels queued yet. Add your first reel above — paste its Instagram link, draft the metadata, and mark it ready to post.</p>
+    </section>
+
+    <section class="card" aria-labelledby="how-heading">
+      <h2 id="how-heading">How posting works</h2>
+      <ul class="how-list">
+        <li>This app <strong>queues and prepares</strong> each Short: title, description, tags, channel and status. It does not publish to YouTube by itself.</li>
+        <li>Actual upload happens in <strong>YouTube Studio</strong> (manually, or by Muse with your approval/sign-in when YouTube asks). Use the exact title, description and tags saved here, and set audience to <strong>Not Made for Kids</strong>.</li>
+        <li>Only post reels <strong>you own or have the rights to</strong>. Re-uploading someone else's reel — even with edits or effects — can bring copyright claims and reused-content penalties.</li>
+        <li>The <strong>original video file</strong> is best. A watermarked Instagram download looks worse and can hurt reach. Shorts should be vertical and under 3 minutes.</li>
+        <li>After uploading, mark the item <strong>Posted</strong> and paste the YouTube link so the queue stays truthful.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Reels to Shorts — self-hosted queue. Data lives in <code>data/queue.json</code> on your server.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
